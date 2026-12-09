@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Embedded &amp; Microprocessor Learning Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+</head>
+<body>
+  <!-- Landing View: Subject Selector -->
+  <section id="landing-view" class="landing-container">
+    <div class="hero-card">
+      <div class="badge">Academic Portal • Interactive Study &amp; Exam Hub</div>
+      <h1>Microprocessor &amp; Microcontroller Portal</h1>
+      <p class="subtitle">Select a subject below to explore structured Syllabus, Unit Notes, Instruction Sets, Full Forms, Justified Q&amp;A Sets, Interactive Practice Exams, and Semester Question Papers.</p>
+
+      <div class="subject-grid">
+        <div class="subject-card" role="button" tabindex="0" data-subject="mpmc" onclick="selectSubject('mpmc')">
+          <div>
+            <div class="subject-code">Paper Code: COPC301 • 5th Sem</div>
+            <h2>Microprocessor &amp; Microcontroller</h2>
+            <p>Complete 8086 Microprocessor architecture, 8255/8254/8259 interfacing, and 8051 Microcontroller fundamentals with 100+ justified MCQs &amp; model papers.</p>
+          </div>
+          <div>
+            <div class="card-meta">
+              <span>5 Units</span>
+              <span>100+ MCQs</span>
+              <span>6 Model Papers</span>
+            </div>
+            <button type="button" class="btn-primary" onclick="event.stopPropagation(); selectSubject('mpmc')">Enter Subject &rarr;</button>
+          </div>
+        </div>
+
+        <div class="subject-card" role="button" tabindex="0" data-subject="mcia" onclick="selectSubject('mcia')">
+          <div>
+            <div class="subject-code">Subject 02 • Applied Embedded</div>
+            <h2>Microcontroller &amp; Its Applications</h2>
+            <p>Applied microcontroller architecture, peripheral interfacing, timers, serial communication, and real-world embedded system design modules.</p>
+          </div>
+          <div>
+            <div class="card-meta">
+              <span>Ready Structure</span>
+              <span>Same Navbar</span>
+              <span>Modular Data</span>
+            </div>
+            <button type="button" class="btn-secondary" onclick="event.stopPropagation(); selectSubject('mcia')">Enter Subject &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace View (Shared Navbar across both subjects) -->
+  <div id="workspace-view" class="hidden">
+    <header class="navbar">
+      <div class="nav-brand">
+        <button type="button" class="back-btn" onclick="goHome()" title="Switch Subject">&larr; Subjects</button>
+        <div class="brand-text">
+          <span id="nav-subject-code" class="nav-code">COPC301</span>
+          <h1 id="nav-subject-title">Microprocessor &amp; Microcontroller</h1>
+        </div>
+      </div>
+
+      <nav class="nav-links" id="main-navbar">
+        <button type="button" class="nav-tab active" data-tab="syllabus" onclick="switchTab('syllabus')">Syllabus</button>
+        <button type="button" class="nav-tab" data-tab="notes" onclick="switchTab('notes')">Notes</button>
+        <button type="button" class="nav-tab" data-tab="qa" onclick="switchTab('qa')">Q&amp;A Set</button>
+        <button type="button" class="nav-tab" data-tab="exam" onclick="switchTab('exam')">Exam / Quiz</button>
+        <button type="button" class="nav-tab" data-tab="fullq" onclick="switchTab('fullq')">Full Question</button>
+      </nav>
+    </header>
+
+    <main class="content-area">
+      <div id="tab-syllabus" class="tab-panel active"></div>
+      <div id="tab-notes" class="tab-panel"></div>
+      <div id="tab-qa" class="tab-panel"></div>
+      <div id="tab-exam" class="tab-panel"></div>
+      <div id="tab-fullq" class="tab-panel"></div>
+    </main>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
