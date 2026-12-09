@@ -279,6 +279,13 @@ function handleEmailInput(val) {
   }
 }
 
+function handleEmailKeydown(event) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    confirmQuizEmail();
+  }
+}
+
 function confirmQuizEmail() {
   const trimmed = (quizState.emailInput || '').trim();
   if (!trimmed) {
@@ -595,7 +602,7 @@ function renderExam() {
         '<div class="email-gate-title">Step 1: Enter &amp; Confirm Your Email ID to Unlock Quiz</div>' +
         '<p class="email-gate-desc">Quiz is disabled until you confirm your Email ID. Upon submission, a PDF copy of your score along with all right and wrong answers will be sent automatically to your email.</p>' +
         '<div class="email-form-row">' +
-          '<input type="email" id="quiz-email-input" class="email-input" placeholder="Enter your Email ID (e.g., student@gmail.com)" value="' + quizState.emailInput.replace(/"/g, '&quot;') + '" oninput="handleEmailInput(this.value)" onkeydown="if(event.key===\'Enter\'){ event.preventDefault(); confirmQuizEmail(); }" />' +
+          '<input type="email" id="quiz-email-input" class="email-input" placeholder="Enter your Email ID (e.g., student@gmail.com)" value="' + quizState.emailInput.replace(/"/g, '&quot;') + '" oninput="handleEmailInput(this.value)" onkeydown="handleEmailKeydown(event)" />' +
           '<button type="button" class="btn-primary email-confirm-btn" onclick="confirmQuizEmail()">Confirm Email</button>' +
         '</div>' +
         (quizState.emailError ? '<div class="email-error">' + quizState.emailError + '</div>' : '') +
