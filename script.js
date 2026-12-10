@@ -200,255 +200,72 @@ function renderOverview() {
     bodyHTML;
 }
 
-/* 2B. NOTES RENDERER — HYBRID VIEWER (NATIVE IFRAME ON LAPTOP + PDF.JS CANVAS ON MOBILE) */
-let pdfZoomScale = 1.25;
-let currentResolvedPdfUrl = '';
-let localDevicePdfName = '';
-
-function isMobileDevice() {
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-         (navigator.maxTouchPoints > 1 && window.innerWidth <= 1024);
-}
-
-function getRepoBaseUrl() {
-  const loc = window.location;
-  let path = loc.pathname;
-  if (path.endsWith('/index.html')) {
-    path = path.slice(0, -'index.html'.length);
-  } else if (!path.endsWith('/')) {
-    const lastSeg = path.split('/').pop() || '';
-    if (lastSeg && lastSeg.indexOf('.') === -1) {
-      path = path + '/';
-    } else {
-      path = path.substring(0, path.lastIndexOf('/') + 1);
-    }
-  }
-  return loc.origin + path;
-}
-
-async function resolvePdfUrl(rawPath) {
-  if (!rawPath || rawPath.startsWith('blob:')) return rawPath;
-  const base = getRepoBaseUrl();
-  const fileName = rawPath.split('/').pop();
-  const candidates = [
-    base + rawPath.replace(/^\.\//, ''),
-    base + 'asset/' + fileName,
-    base + fileName,
-    base + 'assets/' + fileName
-  ];
-
-  const unique = [];
-  candidates.forEach(function (u) {
-    if (unique.indexOf(u) === -1) unique.push(u);
-  });
-
-  if (window.location.protocol === 'file:') {
-    return rawPath;
-  }
-
-  for (let i = 0; i < unique.length; i++) {
-    try {
-      const resp = await fetch(unique[i], { method: 'HEAD' });
-      if (resp.ok) return unique[i];
-    } catch (e) {}
-  }
-  return unique[0];
-}
-
-function handleLocalPdfPick(event) {
-  const file = event.target.files && event.target.files[0];
-  if (!file) return;
-  if (currentResolvedPdfUrl && currentResolvedPdfUrl.startsWith('blob:')) {
-    URL.revokeObjectURL(currentResolvedPdfUrl);
-  }
-  const blobUrl = URL.createObjectURL(file);
-  localDevicePdfName = file.name;
-  currentResolvedPdfUrl = blobUrl;
-
-  const titleEl = document.getElementById('active-pdf-title');
-  const tagEl = document.getElementById('active-pdf-tag');
-  const openLink = document.getElementById('pdf-open-link');
-  const dlLink = document.getElementById('pdf-dl-link');
-
-  if (titleEl) titleEl.textContent = file.name;
-  if (tagEl) tagEl.textContent = 'Device File';
-  if (openLink) openLink.href = blobUrl;
-  if (dlLink) {
-    dlLink.href = blobUrl;
-    dlLink.setAttribute('download', file.name);
-  }
-
-  displayPdfInViewer(blobUrl, file.name);
-}
-
-function changePdfZoom(delta) {
-  pdfZoomScale = Math.min(2.4, Math.max(0.75, +(pdfZoomScale + delta).toFixed(2)));
-  if (currentResolvedPdfUrl) {
-    renderPdfPagesCanvas(currentResolvedPdfUrl);
-  }
-}
-
-function displayPdfInViewer(pdfUrl, title) {
-  const viewerShell = document.getElementById('pdf-viewer-shell');
-  if (!viewerShell) return;
-
-  // On Laptop / Desktop: Use native browser PDF iframe viewer
-  if (!isMobileDevice()) {
-    viewerShell.innerHTML =
-      '<iframe class="pdf-iframe" src="' + pdfUrl + '#view=FitH" title="' + (title || 'PDF Document') + '"></iframe>';
-    return;
-  }
-
-  // On Mobile (Android / iOS): Use PDF.js inline canvas renderer with zoom controls
-  viewerShell.innerHTML =
-    '<div class="pdf-canvas-controls">' +
-      '<span id="pdf-page-count" style="font-size:0.84rem; font-weight:600;">Loading PDF...</span>' +
-      '<div class="pdf-zoom-group">' +
-        '<button type="button" class="pdf-ctrl-btn" onclick="changePdfZoom(-0.25)">&minus;</button>' +
-        '<span id="pdf-zoom-label" style="font-size:0.82rem; min-width:44px; text-align:center;">100%</span>' +
-        '<button type="button" class="pdf-ctrl-btn" onclick="changePdfZoom(0.25)">+</button>' +
-      '</div>' +
-    '</div>' +
-    '<div id="pdf-pages-container" class="pdf-pages-scroll"></div>';
-
-  renderPdfPagesCanvas(pdfUrl);
-}
-
-async function renderPdfPagesCanvas(pdfUrl) {
-  const pagesWrap = document.getElementById('pdf-pages-container');
-  const pageCountEl = document.getElementById('pdf-page-count');
-  const zoomLabelEl = document.getElementById('pdf-zoom-label');
-  if (!pagesWrap) return;
-
-  if (zoomLabelEl) {
-    zoomLabelEl.textContent = Math.round((pdfZoomScale / 1.25) * 100) + '%';
-  }
-
-  pagesWrap.innerHTML = '<div class="pdf-status-msg">Rendering PDF pages for mobile...</div>';
-
-  if (typeof pdfjsLib === 'undefined') {
-    pagesWrap.innerHTML = '<iframe class="pdf-iframe" src="' + pdfUrl + '#view=FitH" title="PDF Document"></iframe>';
-    return;
-  }
-
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-
-  try {
-    const loadingTask = pdfjsLib.getDocument(pdfUrl);
-    const pdf = await loadingTask.promise;
-    if (pageCountEl) {
-      pageCountEl.textContent = pdf.numPages + (pdf.numPages === 1 ? ' Page' : ' Pages');
-    }
-    pagesWrap.innerHTML = '';
-
-    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-      const page = await pdf.getPage(pageNum);
-      const viewport = page.getViewport({ scale: pdfZoomScale });
-      const canvas = document.createElement('canvas');
-      canvas.className = 'pdf-page-canvas';
-      const context = canvas.getContext('2d');
-      canvas.height = viewport.height;
-      canvas.width = viewport.width;
-      pagesWrap.appendChild(canvas);
-
-      await page.render({
-        canvasContext: context,
-        viewport: viewport
-      }).promise;
-    }
-  } catch (err) {
-    pagesWrap.innerHTML =
-      '<div class="pdf-status-msg">' +
-        '<strong>Could not load PDF file from:</strong><br/><code>' + pdfUrl + '</code><br/><br/>' +
-        'Make sure the <code>asset/</code> folder with the PDF files is uploaded in your GitHub repository root, or tap <strong>Browse Device PDF</strong> above.' +
-      '</div>';
-  }
-}
-
+/* 2B. NOTES RENDERER (Raw PDF Files in asset/ with Built-in PDF Viewer) */
 function selectPdfDoc(idx) {
-  localDevicePdfName = '';
   activePdfIdx = idx;
   renderNotes();
-  const viewerBox = document.getElementById('pdf-viewer-anchor');
-  if (viewerBox) {
-    viewerBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
 }
 
-async function renderNotes() {
+function renderNotes() {
   const sub = SUBJECT_DATA[currentSubjectKey];
   const container = document.getElementById('tab-notes');
   const pdfs = sub.pdfAssets || [];
 
+  if (!pdfs.length) {
+    container.innerHTML =
+      '<div class="section-header"><h2>Notes (Raw PDFs)</h2><p>No PDF files uploaded for this subject yet.</p></div>';
+    return;
+  }
+
   if (activePdfIdx >= pdfs.length) activePdfIdx = 0;
-  const activePdf = pdfs[activePdfIdx] || { title: 'No PDF Selected', tag: 'Empty', path: '' };
+  const activePdf = pdfs[activePdfIdx];
 
   container.innerHTML =
     '<div class="section-header">' +
-      '<h2>Notes — PDF File Explorer &amp; Reader</h2>' +
-      '<p>Tap any PDF below to read directly on mobile or laptop, download it, or browse a local PDF from your device.</p>' +
+      '<h2>Study Notes — Raw PDF Viewer</h2>' +
+      '<p>Select any unit or instruction set PDF stored in <code>asset/</code> to read online or download.</p>' +
     '</div>' +
-
-    /* Direct File Explorer List */
-    '<div class="card">' +
-      '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-bottom:0.85rem;">' +
-        '<h3 style="color:var(--primary); font-size:1.05rem;">&#128193; Folder: asset/ (' + pdfs.length + ' Files)</h3>' +
-        '<label class="pdf-btn-link pdf-btn-open" style="cursor:pointer;">' +
-          '&#128194; Browse Device PDF' +
-          '<input type="file" accept="application/pdf,.pdf" style="display:none;" onchange="handleLocalPdfPick(event)" />' +
-        '</label>' +
-      '</div>' +
-
-      '<div class="pdf-explorer-list">' +
-        pdfs.map(function (p, idx) {
-          const isSelected = !localDevicePdfName && idx === activePdfIdx;
-          const fileName = p.path.split('/').pop();
-          return '<div class="pdf-explorer-row ' + (isSelected ? 'active' : '') + '" onclick="selectPdfDoc(' + idx + ')">' +
-            '<div class="pdf-file-info">' +
-              '<span class="pdf-file-icon">&#128196;</span>' +
-              '<div>' +
-                '<div style="font-weight:600; font-size:0.92rem; color:var(--text);">' + p.title + '</div>' +
-                '<div style="font-family:\'JetBrains Mono\',monospace; font-size:0.76rem; color:var(--text-muted);">' + fileName + ' &bull; ' + p.tag + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="pdf-row-btns" onclick="event.stopPropagation();">' +
-              '<button type="button" class="pdf-mini-btn view" onclick="selectPdfDoc(' + idx + ')">Open</button>' +
-              '<a href="' + p.path + '" download class="pdf-mini-btn dl">Save</a>' +
-            '</div>' +
-          '</div>';
-        }).join('') +
-      '</div>' +
+    '<div class="sub-nav">' +
+      pdfs.map(function (p, idx) {
+        return '<button type="button" class="pill-btn ' + (idx === activePdfIdx ? 'active' : '') + '" onclick="selectPdfDoc(' + idx + ')">' + p.title + '</button>';
+      }).join('') +
     '</div>' +
-
-    /* Hybrid Mobile + Laptop PDF Reader */
-    '<div id="pdf-viewer-anchor" class="pdf-layout">' +
+    '<div class="pdf-layout">' +
       '<div class="pdf-selector-bar">' +
         '<div class="pdf-toolbar">' +
           '<div>' +
-            '<span id="active-pdf-tag" class="unit-hours">' + (localDevicePdfName ? 'Device File' : activePdf.tag) + '</span>' +
-            '<h3 id="active-pdf-title" style="color:var(--primary); margin-top:0.35rem; font-size:1.08rem;">' + (localDevicePdfName || activePdf.title) + '</h3>' +
+            '<span class="unit-hours">' + activePdf.tag + '</span>' +
+            '<h3 style="color:var(--primary); margin-top:0.35rem; font-size:1.08rem;">' + activePdf.title + '</h3>' +
           '</div>' +
           '<div class="pdf-actions">' +
-            '<a id="pdf-open-link" href="' + activePdf.path + '" target="_blank" rel="noopener" class="pdf-btn-link pdf-btn-open">Open Fullscreen</a>' +
-            '<a id="pdf-dl-link" href="' + activePdf.path + '" download class="pdf-btn-link pdf-btn-dl">Download PDF</a>' +
+            '<a href="' + activePdf.path + '" target="_blank" rel="noopener" class="pdf-btn-link pdf-btn-open">Open Fullscreen</a>' +
+            '<a href="' + activePdf.path + '" download class="pdf-btn-link pdf-btn-dl">Download PDF</a>' +
           '</div>' +
         '</div>' +
+        '<div>' +
+          '<label for="pdf-doc-select" style="font-size:0.84rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:0.35rem;">Quick Switch PDF Document (asset/):</label>' +
+          '<select id="pdf-doc-select" class="pdf-select-control" onchange="selectPdfDoc(Number(this.value))">' +
+            pdfs.map(function (p, idx) {
+              return '<option value="' + idx + '" ' + (idx === activePdfIdx ? 'selected' : '') + '>' + (idx + 1) + '. ' + p.title + ' (' + p.tag + ')</option>';
+            }).join('') +
+          '</select>' +
+        '</div>' +
       '</div>' +
-
-      '<div id="pdf-viewer-shell" class="pdf-frame-box"></div>' +
+      '<div class="pdf-frame-box">' +
+        '<iframe class="pdf-iframe" src="' + activePdf.path + '#view=FitH" title="' + activePdf.title + '"></iframe>' +
+      '</div>' +
+      '<div class="card">' +
+        '<h3 style="color:var(--primary); margin-bottom:0.75rem; font-size:1rem;">All Raw PDF Files (asset/)</h3>' +
+        '<div class="pdf-chip-grid">' +
+          pdfs.map(function (p, idx) {
+            return '<button type="button" class="pdf-chip-item ' + (idx === activePdfIdx ? 'active' : '') + '" onclick="selectPdfDoc(' + idx + ')">' +
+              '<span style="font-weight:600; font-size:0.88rem; color:var(--text);">' + (idx + 1) + '. ' + p.title + '</span>' +
+              '<span class="unit-hours">' + p.tag + '</span>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
     '</div>';
-
-  if (activePdf.path) {
-    const resolvedUrl = await resolvePdfUrl(activePdf.path);
-    currentResolvedPdfUrl = resolvedUrl;
-
-    const openLink = document.getElementById('pdf-open-link');
-    const dlLink = document.getElementById('pdf-dl-link');
-    if (openLink) openLink.href = resolvedUrl;
-    if (dlLink) dlLink.href = resolvedUrl;
-
-    displayPdfInViewer(resolvedUrl, activePdf.title);
-  }
 }
 
 function filterTable(tableId, query) {
