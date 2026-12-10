@@ -138,20 +138,20 @@ function renderSyllabus() {
     '</div>';
 }
 
-/* 2A. OVERVIEW RENDERER (Units 1 to 5 Structured Overview + Instruction Sets) */
+/* 2A. OVERVIEW RENDERER (Dropdown for Units 1 to 5 + Instruction Sets) */
 function renderOverview() {
   const sub = SUBJECT_DATA[currentSubjectKey];
   const container = document.getElementById('tab-overview');
 
-  const overviewTabs = [];
+  const overviewItems = [];
   sub.notes.forEach(function (n, idx) {
-    overviewTabs.push({ label: n.title, type: 'unit', idx: idx });
+    overviewItems.push({ label: n.title, type: 'unit', idx: idx });
   });
-  if (sub.inst8086 && sub.inst8086.length) overviewTabs.push({ label: '8086 Instruction Set', type: 'inst8086' });
-  if (sub.inst8051 && sub.inst8051.length) overviewTabs.push({ label: '8051 Instruction Set', type: 'inst8051' });
+  if (sub.inst8086 && sub.inst8086.length) overviewItems.push({ label: '8086 Instruction Set', type: 'inst8086' });
+  if (sub.inst8051 && sub.inst8051.length) overviewItems.push({ label: '8051 Instruction Set', type: 'inst8051' });
 
-  if (activeNoteSub >= overviewTabs.length) activeNoteSub = 0;
-  const current = overviewTabs[activeNoteSub];
+  if (activeNoteSub >= overviewItems.length) activeNoteSub = 0;
+  const current = overviewItems[activeNoteSub];
 
   let bodyHTML = '';
   if (current.type === 'unit') {
@@ -190,17 +190,20 @@ function renderOverview() {
   container.innerHTML =
     '<div class="section-header">' +
       '<h2>Course Overview &amp; Instruction Sets</h2>' +
-      '<p>Structured unit-wise topic summaries (Units 1 to 5) and searchable 8086 &amp; 8051 instruction tables.</p>' +
+      '<p>Choose a unit summary or instruction set from the dropdown below.</p>' +
     '</div>' +
-    '<div class="sub-nav">' +
-      overviewTabs.map(function (t, i) {
-        return '<button type="button" class="pill-btn ' + (i === activeNoteSub ? 'active' : '') + '" onclick="activeNoteSub=' + i + '; renderOverview();">' + t.label + '</button>';
-      }).join('') +
+    '<div class="material-picker-box">' +
+      '<label for="overview-select" class="material-picker-label">Choose Overview Material:</label>' +
+      '<select id="overview-select" class="material-select" onchange="activeNoteSub=Number(this.value); renderOverview();">' +
+        overviewItems.map(function (t, i) {
+          return '<option value="' + i + '" ' + (i === activeNoteSub ? 'selected' : '') + '>' + t.label + '</option>';
+        }).join('') +
+      '</select>' +
     '</div>' +
     bodyHTML;
 }
 
-/* 2B. NOTES RENDERER (Raw PDF Files in asset/ with Built-in PDF Viewer) */
+/* 2B. NOTES RENDERER (Dropdown for Raw PDFs in asset/ + Built-in PDF Viewer) */
 function selectPdfDoc(idx) {
   activePdfIdx = idx;
   renderNotes();
@@ -223,12 +226,15 @@ function renderNotes() {
   container.innerHTML =
     '<div class="section-header">' +
       '<h2>Study Notes — Raw PDF Viewer</h2>' +
-      '<p>Select any unit or instruction set PDF stored in <code>asset/</code> to read online or download.</p>' +
+      '<p>Choose a PDF document from the dropdown to read online or download.</p>' +
     '</div>' +
-    '<div class="sub-nav">' +
-      pdfs.map(function (p, idx) {
-        return '<button type="button" class="pill-btn ' + (idx === activePdfIdx ? 'active' : '') + '" onclick="selectPdfDoc(' + idx + ')">' + p.title + '</button>';
-      }).join('') +
+    '<div class="material-picker-box">' +
+      '<label for="notes-pdf-select" class="material-picker-label">Choose PDF Note (asset/):</label>' +
+      '<select id="notes-pdf-select" class="material-select" onchange="selectPdfDoc(Number(this.value))">' +
+        pdfs.map(function (p, idx) {
+          return '<option value="' + idx + '" ' + (idx === activePdfIdx ? 'selected' : '') + '>' + (idx + 1) + '. ' + p.title + ' (' + p.tag + ')</option>';
+        }).join('') +
+      '</select>' +
     '</div>' +
     '<div class="pdf-layout">' +
       '<div class="pdf-selector-bar">' +
@@ -242,28 +248,9 @@ function renderNotes() {
             '<a href="' + activePdf.path + '" download class="pdf-btn-link pdf-btn-dl">Download PDF</a>' +
           '</div>' +
         '</div>' +
-        '<div>' +
-          '<label for="pdf-doc-select" style="font-size:0.84rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:0.35rem;">Quick Switch PDF Document (asset/):</label>' +
-          '<select id="pdf-doc-select" class="pdf-select-control" onchange="selectPdfDoc(Number(this.value))">' +
-            pdfs.map(function (p, idx) {
-              return '<option value="' + idx + '" ' + (idx === activePdfIdx ? 'selected' : '') + '>' + (idx + 1) + '. ' + p.title + ' (' + p.tag + ')</option>';
-            }).join('') +
-          '</select>' +
-        '</div>' +
       '</div>' +
       '<div class="pdf-frame-box">' +
         '<iframe class="pdf-iframe" src="' + activePdf.path + '#view=FitH" title="' + activePdf.title + '"></iframe>' +
-      '</div>' +
-      '<div class="card">' +
-        '<h3 style="color:var(--primary); margin-bottom:0.75rem; font-size:1rem;">All Raw PDF Files (asset/)</h3>' +
-        '<div class="pdf-chip-grid">' +
-          pdfs.map(function (p, idx) {
-            return '<button type="button" class="pdf-chip-item ' + (idx === activePdfIdx ? 'active' : '') + '" onclick="selectPdfDoc(' + idx + ')">' +
-              '<span style="font-weight:600; font-size:0.88rem; color:var(--text);">' + (idx + 1) + '. ' + p.title + '</span>' +
-              '<span class="unit-hours">' + p.tag + '</span>' +
-            '</button>';
-          }).join('') +
-        '</div>' +
       '</div>' +
     '</div>';
 }
@@ -275,7 +262,7 @@ function filterTable(tableId, query) {
   });
 }
 
-/* 3. QUESTION-ANSWER SET (WITH JUSTIFICATION) */
+/* 3. QUESTION-ANSWER SET (Dropdown for Unit MCQ Sets + Justification) */
 function renderQA() {
   const sub = SUBJECT_DATA[currentSubjectKey];
   const container = document.getElementById('tab-qa');
@@ -289,12 +276,15 @@ function renderQA() {
   container.innerHTML =
     '<div class="section-header">' +
       '<h2>Question &amp; Answer Set (With Justification)</h2>' +
-      '<p>Review solved multiple-choice questions along with conceptual justifications before taking the test.</p>' +
+      '<p>Choose a unit set from the dropdown to review MCQs and justifications.</p>' +
     '</div>' +
-    '<div class="sub-nav">' +
-      unitKeys.map(function (u, i) {
-        return '<button type="button" class="pill-btn ' + (i === activeQASub ? 'active' : '') + '" onclick="activeQASub=' + i + '; renderQA();">' + u + '</button>';
-      }).join('') +
+    '<div class="material-picker-box">' +
+      '<label for="qa-unit-select" class="material-picker-label">Choose Q&amp;A Set:</label>' +
+      '<select id="qa-unit-select" class="material-select" onchange="activeQASub=Number(this.value); renderQA();">' +
+        unitKeys.map(function (u, i) {
+          return '<option value="' + i + '" ' + (i === activeQASub ? 'selected' : '') + '>' + u + '</option>';
+        }).join('') +
+      '</select>' +
     '</div>' +
     '<input type="text" class="search-bar" placeholder="Search questions or keywords in ' + selectedUnit + '..." oninput="filterQACards(this.value)" />' +
     '<div id="qa-list">' +
@@ -787,12 +777,13 @@ function resetExam() {
   renderExam();
 }
 
-/* 5. FULL QUESTION PAPERS RENDERER */
+/* 5. FULL QUESTION PAPERS RENDERER (Dropdown for Question Papers & Long Question Bank) */
 function renderFullQuestions() {
   const sub = SUBJECT_DATA[currentSubjectKey];
   const container = document.getElementById('tab-fullq');
   const papers = sub.papers || [];
-  if (activePaperIdx >= papers.length + 1) activePaperIdx = 0;
+  const totalOptions = papers.length + 1;
+  if (activePaperIdx >= totalOptions) activePaperIdx = 0;
 
   let contentHTML = '';
   if (activePaperIdx < papers.length) {
@@ -829,13 +820,16 @@ function renderFullQuestions() {
   container.innerHTML =
     '<div class="section-header">' +
       '<h2>Full Semester &amp; Internal Question Papers</h2>' +
-      '<p>Complete exam pattern question papers (60 Marks End-Sem, 20 Marks Internals, and Unit-wise Long Question Bank).</p>' +
+      '<p>Choose a model paper, internal paper, or long question bank from the dropdown.</p>' +
     '</div>' +
-    '<div class="sub-nav">' +
-      papers.map(function (p, idx) {
-        return '<button type="button" class="pill-btn ' + (idx === activePaperIdx ? 'active' : '') + '" onclick="activePaperIdx=' + idx + '; renderFullQuestions();">' + p.tabLabel + '</button>';
-      }).join('') +
-      '<button type="button" class="pill-btn ' + (activePaperIdx === papers.length ? 'active' : '') + '" onclick="activePaperIdx=' + papers.length + '; renderFullQuestions();">Unit-Wise Long Question Bank</button>' +
+    '<div class="material-picker-box">' +
+      '<label for="fullq-paper-select" class="material-picker-label">Choose Question Paper:</label>' +
+      '<select id="fullq-paper-select" class="material-select" onchange="activePaperIdx=Number(this.value); renderFullQuestions();">' +
+        papers.map(function (p, idx) {
+          return '<option value="' + idx + '" ' + (idx === activePaperIdx ? 'selected' : '') + '>' + p.tabLabel + '</option>';
+        }).join('') +
+        '<option value="' + papers.length + '" ' + (activePaperIdx === papers.length ? 'selected' : '') + '>Unit-Wise Long Question Bank</option>' +
+      '</select>' +
     '</div>' +
     contentHTML;
 }
